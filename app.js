@@ -249,6 +249,7 @@ function renderReactions(node, id, n) {
 function removeNote(id) {
   const changes = { [`notes/g${group}/${id}`]: null };
   for (const [lid, l] of Object.entries(data('links'))) if (l.from === id || l.to === id) changes[`links/g${group}/${lid}`] = null;
+  for (const [sid, s] of Object.entries(data('strokes'))) if (s.n === id) changes[`strokes/g${group}/${sid}`] = null;
   const undo = {};
   for (const key of Object.keys(changes)) {
     const [kind, , item_] = key.split('/');
@@ -300,9 +301,18 @@ function edge([x1, y1], [x2, y2]) {
   return [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t];
 }
 function renderShapes() {
-  $('strokes').replaceChildren(...Object.entries(data('strokes')).map(([id, s]) =>
-    item('strokes', id, s.d, { stroke: s.c || '#334155', 'stroke-width': s.w || 3, 'stroke-opacity': s.h ? .35 : 1 })));
   const notes = data('notes');
+  $('strokes').replaceChildren(...Object.entries(data('strokes'))
+    .filter(([, s]) => !s.n || (notes[s.n] && !secret(notes[s.n])))
+    .map(([id, s]) => {
+      const g = item('strokes', id, s.d, { stroke: s.c || '#334155', 'stroke-width': s.w || 3, 'stroke-opacity': s.h ? .35 : 1 });
+      if (s.n) {
+        g.dataset.note = s.n;
+        const [x, y] = dragging === s.n && gesture?.pos ? gesture.pos : [notes[s.n].x, notes[s.n].y];
+        g.setAttribute('transform', `translate(${x} ${y})`);
+      }
+      return g;
+    }));
   $('links').replaceChildren(...Object.entries(data('links')).filter(([, l]) => notes[l.from] && notes[l.to]).map(([id, l]) => {
     const a = centre(notes[l.from]), b = centre(notes[l.to]);
     return item('links', id, `M${edge(a, b)}L${edge(b, a)}`, { stroke: '#334155', 'stroke-width': 3, 'marker-end': 'url(#head)' });
@@ -329,7 +339,9 @@ function fit() {
   for (const h of Object.values(data('headings'))) points.push([h.x, h.y]);
   for (const s of Object.values(data('strokes'))) {
     const nums = s.d.match(/-?\d+/g).map(Number);
-    for (let i = 0; i + 1 < nums.length; i += 2) points.push([nums[i], nums[i + 1]]);
+    const at = s.n ? data('notes')[s.n] : { x: 0, y: 0 };
+    if (!at) continue;
+    for (let i = 0; i + 1 < nums.length; i += 2) points.push([nums[i] + at.x, nums[i + 1] + at.y]);
   }
   if (!points.length) { view = { x: 40, y: 40, k: 1 }; return applyView(); }
   const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
@@ -359,7 +371,7 @@ $('viewport').onpointerdown = e => {
   const id = e.target.closest('.note')?.dataset.id;
   const pic = e.target.closest('.pic');
   if (tool === 'erase') { gesture = { type: 'erase' }; erase(e); }
-  else if (tool === 'pen' || tool === 'marker' || tool === 'line') gesture = { type: tool, points: [w] };
+  else if (tool === 'pen' || tool === 'marker' || tool === 'line') gesture = { type: tool, points: [w], note: id };
   else if (tool === 'arrow' && id) {
     if (!linkFrom) { linkFrom = id; toast('แตะโน้ตปลายทางของลูกศร'); }
     else {
@@ -405,6 +417,7 @@ $('viewport').onpointermove = e => {
     g.pos = [Math.round(g.x + dx / view.k), Math.round(g.y + dy / view.k)];
     const node = noteEls.get(g.id);
     if (node) [node.style.left, node.style.top] = g.pos.map(v => v + 'px');
+    for (const stroke of $('strokes').children) if (stroke.dataset.note === g.id) stroke.setAttribute('transform', `translate(${g.pos})`);
     if (Date.now() - g.sent > 100) { g.sent = Date.now(); moveNote(g); }
   } else if (g.type === 'erase') erase(e);
   else if (g.type === 'pic' || g.type === 'resize') {
@@ -447,8 +460,12 @@ $('viewport').onpointerup = $('viewport').onpointercancel = e => {
   } else if (g.points?.length > 1) {
     const points = g.type === 'pen' && shapes ? recognise(g.points) : g.points;
     const target = path('strokes', store.newId());
+    const stroke = { c: ink, w: strokeWidth(g.type), h: g.type === 'marker' };
+    const note = g.note && data('notes')[g.note];
+    if (note) stroke.n = g.note;
+    stroke.d = 'M' + points.map(([x, y]) => (note ? [x - note.x, y - note.y] : [x, y])).join('L');
     record({ [target]: null });
-    save(store.set(target, { d: 'M' + points.join('L'), c: ink, w: strokeWidth(g.type), h: g.type === 'marker' }));
+    save(store.set(target, stroke));
     $('draft').removeAttribute('d');
   }
 };

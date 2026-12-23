@@ -37,7 +37,8 @@ header{flex-wrap:wrap;overflow:visible}
 #viewport{flex:1;position:relative;overflow:hidden;touch-action:none;background:#fbfcfe radial-gradient(#cfd7e3 1px,transparent 1px);cursor:grab}
 #viewport.draw{cursor:crosshair}
 #world{position:absolute;left:0;top:0;transform-origin:0 0;width:0;height:0}
-#svg{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible}
+#svg{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
+#viewport.erase #svg .item path{pointer-events:stroke}
 #svg .hit{stroke:transparent;stroke-width:16;fill:none}
 #viewport.erase .item{cursor:pointer}
 #viewport.erase .item:hover{opacity:.35}
@@ -128,11 +129,11 @@ body.present header>:not(#timer):not(#votesLeft):not(#tabs):not(#status):not(.sp
       <div id="frames"></div>
       <div id="images"></div>
       <div id="headings"></div>
+      <div id="notes"></div>
       <svg id="svg">
         <defs><marker id="head" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10z" fill="#334155"/></marker></defs>
         <g id="strokes"></g><g id="links"></g><path id="draft" fill="none" stroke="#334155" stroke-width="3" stroke-linecap="round"/>
       </svg>
-      <div id="notes"></div>
     </div>
     <div id="zoom"><button id="zout" aria-label="ซูมออก">−</button><button id="fit">ดูทั้งหมด</button><button id="zin" aria-label="ซูมเข้า">+</button></div>
   </div>
